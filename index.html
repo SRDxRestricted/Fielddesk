@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fielddesk · HR & IT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f1;color:#143b36;font:16px/1.55 system-ui}main{max-width:810px;margin:auto;padding:clamp(18px,5vw,48px) 20px}header,form,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #cfdcd4;padding-bottom:16px}b{font-size:21px;letter-spacing:-.7px}small,#status{font-size:13px;color:#4a655d}h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-1.6px;margin:34px 0 14px}button,input{font:inherit;padding:12px 15px;border:1px solid #becfc7;border-radius:12px;background:white;color:inherit}button{cursor:pointer;font-weight:550}button:hover{background:#ddf2df}button:disabled{opacity:.6;cursor:default}nav button{font-size:14px;padding:8px 13px;border-radius:30px}article{background:white;border:1px solid #d4dfd7;border-radius:20px;margin:22px 0 14px;padding:20px;box-shadow:0 8px 25px #31584b08}#log{min-height:140px;max-height:41vh;overflow:auto}p{margin:8px 0 16px;max-width:90%;overflow-wrap:anywhere}p.you{background:#e0f2ea;border-radius:14px;padding:10px 15px;margin-left:auto;width:fit-content}form{margin-top:18px}input{flex:1;min-width:145px}button[type=submit]{background:#135a48;color:white}#status{margin-top:10px}label{font-size:14px}footer{margin-top:24px;border-top:1px solid #cfdcd4;padding-top:12px}summary{cursor:pointer}input:focus,button:focus-visible{outline:3px solid #75bdab}
+</style>
+<main>
+<header><b>◈ Fielddesk</b><small>Demo workspace · E102</small></header>
+<h1>How can we help?</h1>
+<p>Ask about leave, passwords, VPN access or lost devices.</p>
+<nav><button>How much leave do I have left?</button><button>How do I reset my password?</button><button>How do I connect to the VPN?</button></nav>
+<article>
+<div id="log" role="log" aria-live="polite"><small>HR & IT desk</small><p>Try a question above or ask in your own words. For a mock support request, type “Create a VPN ticket”.</p></div>
+<form><input required maxlength="500" id="query" placeholder="Ask a question…" aria-label="Question" autocomplete="off"><button type="button" id="voice">Speak</button><button type="submit">Send</button></form>
+<div id="status" role="status">Ready</div></article>
+<label><input type="checkbox" id="read" checked style="min-width:0"> Read answers aloud</label>
+<footer><small>Fictional records only. Voice input may use your browser’s online speech service. Use Chrome or Edge on localhost. Questions stay out of the chat history after refresh.</small></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), q=el('query'), info=el('status'), voice=el('voice'), log=el('log')
+const Speech=window.SpeechRecognition || window.webkitSpeechRecognition
+let busy=false
+function message(s,who){let p=document.createElement('p');p.className=who;p.textContent=s;log.append(p);log.scrollTop=log.scrollHeight}
+async function ask(text){
+ if(busy||!text.trim())return
+ busy=true
+ q.value=''
+ message(text,'you')
+ info.textContent='Checking…'
+ try{
+  const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text})})
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  message(data.answer,'desk')
+  info.textContent=({policy:'Policy library',balance:'Employee services · PostgreSQL',ticket:'Mock ticket service',done:'Helpdesk scope'})[data.route]
+  if(el('read').checked && window.speechSynthesis){
+   speechSynthesis.cancel()
+   speechSynthesis.speak(new SpeechSynthesisUtterance(data.answer.split(' [')[0]))
+  }
+ }catch{info.textContent='Could not retrieve an answer. Check the service and try a shorter question.'}
+ finally{busy=false}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();ask(q.value)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ask(b.textContent))
+if(!Speech){voice.disabled=true;info.textContent='Speech recognition unavailable. You can type below.'}
+voice.onclick=()=>{
+ if(busy)return
+ window.speechSynthesis?.cancel()
+ const rec=new Speech()
+ rec.lang='en-IN'
+ rec.onstart=()=>{voice.disabled=true;info.textContent='Listening…'}
+ rec.onerror=()=>info.textContent='Could not hear you. Check microphone permission or type a question.'
+ rec.onend=()=>voice.disabled=false
+ rec.onresult=e=>ask(e.results[0][0].transcript)
+ rec.start()
+}
+</script>
+</html>

@@ -1,0 +1,2 @@
+vpn remote access connect virtual private network setup
+Open the company VPN client, choose Staff, then approve the sign-in on your registered device.
